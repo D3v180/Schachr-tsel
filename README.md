@@ -1,6 +1,6 @@
 # Schachrätsel
 
-Schachrätsel-App mit 10.000 Taktikaufgaben von 0 bis 4000+ Elo. Sie bietet einen Einstufungstest, zwei Spielmodi, Tipps und Erklärungen und läuft offline als installierbare Web-App.
+Schachrätsel-App mit 25.000 Taktikaufgaben von 0 bis 4000+ Elo. Sie bietet einen Einstufungstest, zwei Spielmodi, Tipps und Erklärungen und läuft offline als installierbare Web-App.
 
 ## Installieren
 

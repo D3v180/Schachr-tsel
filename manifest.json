@@ -1,7 +1,7 @@
 {
   "name": "Schachrätsel",
   "short_name": "Schachrätsel",
-  "description": "10.000 Schachrätsel von 0 bis 4000+ Elo, mit Einstufung, Tipps und Erklärungen",
+  "description": "25.000 Schachrätsel von 0 bis 4000+ Elo, mit Einstufung, Tipps und Erklärungen",
   "lang": "de",
   "start_url": "./",
   "scope": "./",
