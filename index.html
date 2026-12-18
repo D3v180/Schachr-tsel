@@ -2241,6 +2241,24 @@ function boot(d){
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??null);
 }
 </script>
-<script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script>
+<script>
+(()=>{const VER="18.12.2026";
+const f=document.querySelector("footer");
+if(f){const p=document.createElement("p");p.innerHTML='Version '+VER+' <button class="link" id="bUpd" style="margin:0 0 0 8px">Nach Update suchen</button>';f.appendChild(p)}
+if(!("serviceWorker" in navigator))return;
+const had=!!navigator.serviceWorker.controller;let done=false;
+navigator.serviceWorker.addEventListener("controllerchange",()=>{if(had&&!done){done=true;location.reload()}});
+addEventListener("load",()=>navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).then(r=>r.update()).catch(()=>{}));
+const b=document.getElementById("bUpd");
+if(b)b.addEventListener("click",async()=>{b.textContent="Suche …";
+  try{const r=await navigator.serviceWorker.getRegistration();if(r)await r.update();
+    const res=await fetch("./",{cache:"no-cache"});const t=await res.text();
+    const m=t.match(/const VER="([^"]+)"/);
+    if(m&&m[1]!==VER){const c=await caches.keys();for(const k of c){const x=await caches.open(k);await x.put("./",new Response(t,{headers:{"Content-Type":"text/html; charset=utf-8"}}))}
+      b.textContent="Neue Version geladen, starte neu …";setTimeout(()=>location.reload(),600)}
+    else b.textContent="Du hast die neueste Version."}
+  catch(e){b.textContent="Kein Internet, später nochmal versuchen."}});
+})();
+</script>
 </body>
 </html>
