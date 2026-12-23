@@ -6498,7 +6498,7 @@ function start(p,instant){
   tok++;const my=tok;G=new Chess(p.f);
   const t=new Chess(p.f);t.move(uciObj(p.l));
   orient=solver=t.turn();idx=0;failed=false;sel=null;hintLvl=0;state='intro';lastMv=null;shown=[];busy=false;
-  fresh=S.done[p.i]===undefined;over=null;$('badge').hidden=true;t0=Date.now();tEnd=0;
+  if(!same)fresh=true;over=null;$('badge').hidden=true;t0=Date.now();tEnd=0;
   V3?.side(orient==='w');drawSquares();drawPieces();marks();
   $('pR').textContent=calibrating()?'?':p.r;$('pId').textContent=calibrating()?'Rätsel #'+p.i:`Schwierigkeit · Rätsel #${p.i}`;
   tags(false);$('why').hidden=true;
@@ -6589,7 +6589,7 @@ function tryMove(from,to,promo,quick){over=null;
   }
 }
 function done(ok){
-  state='done';tEnd=Date.now();$('turnTxt').textContent=ok?'Gelöst':'Rätsel beendet';if(ok){snd('win');solvedToday()}
+  state='done';tEnd=Date.now();$('turnTxt').textContent=ok?'Gelöst':'Rätsel beendet';if(ok)snd('win');finished();
   if(!failed)result(strict()?true:score());
   const n=(pz.m.length+1)/2;
   if(calMsg){calMsg=false;setFb('ok','Einstufung abgeschlossen',`Deine Wertung: ${S.rating}. Ab jetzt bekommst du Rätsel, die zu dir passen.`)}
@@ -6773,22 +6773,28 @@ function chart(h,off){
   el.onpointerleave=()=>{tip.hidden=true;cx.setAttribute('visibility','hidden');cd.setAttribute('cx',X(e));cd.setAttribute('cy',Y(h[e]))};
 }
 
-// ---- one-day event, 23 December 2026 only (device date): after ten solved puzzles ----
-const evDay=()=>{const d=new Date();return d.getFullYear()===2026&&d.getMonth()===11&&d.getDate()===23};
-function solvedToday(){if(!fresh||!evDay()||!$('evt'))return;fresh=false;const e=S.ev=S.ev||{n:0};e.n++;save();
-  if(e.n>=7)evLoad();if(e.n>=10&&!e.x){e.x=1;save();setTimeout(()=>evRun(true),1100)}}
+// ---- surprise after five finished puzzles (any level, mode or result; skipped ones do not count), once per device ----
+// 'seen' is stored only when it was really shown, so a failed attempt is repeated after the next finished puzzle
+function finished(){if(!fresh||!$('evt'))return;fresh=false;const e=S.ev=S.ev||{n:0};e.n++;save();
+  evLoad();if(e.n>=5&&!e.seen)setTimeout(()=>evRun(true),900)}
 let evA=null;
-function evLoad(){return evA||(evA=(async()=>{const d=JSON.parse($('evt').textContent);const f=await Promise.all(d.f.map(u=>{const i=new Image();i.src=u;return i.decode().then(()=>i)}));const raw=Uint8Array.from(atob(d.a),c=>c.charCodeAt(0)).buffer;let au=null;try{au=await audio().decodeAudioData(raw)}catch(e){}return{f,au}})())}
+const within=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(r,ms,null))]).catch(()=>null);
+const evImg=u=>within(new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=u;if(i.decode)i.decode().then(()=>r(i),()=>{})}),5000);
+function evLoad(){return evA||(evA=(async()=>{const d=JSON.parse($('evt').textContent),f=await Promise.all(d.f.map(evImg));
+  let last=f.find(Boolean);if(!last){evA=null;return{f:[]}}for(let i=0;i<f.length;i++)last=f[i]=f[i]||last; // a missing frame repeats the one before
+  const raw=Uint8Array.from(atob(d.a),c=>c.charCodeAt(0)).buffer,ac=audio();
+  const au=ac?await within(new Promise((r,x)=>{const q=ac.decodeAudioData(raw,r,x);q&&q.then&&q.then(r,x)}),2500):null;
+  return{f,au,url:'data:audio/mpeg;base64,'+d.a}})().catch(()=>{evA=null;return{f:[]}}))}
 let evOn=false;
 async function evRun(first){
-  if(evOn)return;evOn=true;const{f,au}=await evLoad().catch(()=>({f:[]}));if(!f.length){evOn=false;return}
+  if(evOn)return;evOn=true;const{f,au,url}=await evLoad();if(!f.length){evOn=false;return}
   closeAll();const calm=matchMedia('(prefers-reduced-motion:reduce)').matches,c=document.createElement('canvas');c.className='scare';c.tabIndex=-1;c.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:99;touch-action:none;cursor:none';document.body.appendChild(c);c.focus();
   const r=Math.min(devicePixelRatio||1,1.5),x=c.getContext('2d');let src=null,W,H;const fit=()=>{W=c.width=innerWidth*r;H=c.height=innerHeight*r};fit();addEventListener('resize',fit);
   try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
   const ac=audio();if(ac&&ac.state!=='running')await Promise.race([ac.resume(),new Promise(q=>setTimeout(q,300))]).catch(()=>{});
-  if(au&&ac){src=ac.createBufferSource();src.buffer=au;src.connect(ac.destination);src.start()}
+  try{if(au&&ac&&ac.state==='running'){src=ac.createBufferSource();src.buffer=au;src.connect(ac.destination);src.start()}else{const h=new Audio(url);src={stop(){h.pause()}};h.play().catch(()=>{})}}catch(e){}
   const T0=performance.now(),HIT=1.5,END=3.15;let raf=0;
-  const stop=()=>{cancelAnimationFrame(raf);removeEventListener('resize',fit);document.removeEventListener('keydown',key,true);try{src&&src.stop()}catch(e){}try{if(navigator.audioSession)navigator.audioSession.type='auto'}catch(e){}c.remove();evOn=false;againUI();if(first===true)$('fbs').textContent='Frohe Weihnachten! Von allein kommt er nicht wieder. Mit dem Knopf „Jumpscare nochmal ansehen“ kannst du ihn dir selbst noch einmal zeigen.'};
+  const stop=()=>{cancelAnimationFrame(raf);removeEventListener('resize',fit);document.removeEventListener('keydown',key,true);try{src&&src.stop()}catch(e){}try{if(navigator.audioSession)navigator.audioSession.type='auto'}catch(e){}c.remove();evOn=false;againUI();if(first===true)$('fbs').textContent='Erwischt! Von allein kommt er nicht wieder. Mit dem Knopf „Jumpscare nochmal ansehen“ kannst du ihn dir selbst noch einmal zeigen.'};
   const key=e=>{e.stopPropagation();e.preventDefault();if(e.key==='Escape')stop()};document.addEventListener('keydown',key,true);
   c.addEventListener('pointerdown',e=>{e.stopPropagation();if((performance.now()-T0)/1000>HIT+.5)stop()});
   const draw=()=>{raf=requestAnimationFrame(draw);const t=(performance.now()-T0)/1000;x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.clearRect(0,0,W,H);
@@ -6797,11 +6803,12 @@ async function evRun(first){
     let i=-1,a=1,z=1,s=0;
     if(t>.98&&t<HIT-.08){i=Math.min(7,Math.floor((t-.98)/.055));a=Math.min(1,(t-.98)/.15)}
     else if(t>=HIT){const u=t-HIT;i=u<.26?8+Math.floor(u/.0325):Math.min(23,16+Math.floor((u-.26)/.11));if(i===23)i=21+Math.floor(u*14)%3;z=1.04+u*.12;s=calm?0:26*r*Math.exp(-u*.9);if(calm){i=20;z=1;a=Math.min(1,u/.4)}}
+    if(t>=HIT&&!(S.ev&&S.ev.seen)){S.ev=S.ev||{n:0};S.ev.seen=1;save()}
     if(i<0)return;const q=Math.max(H,W*.86)*z;x.globalAlpha=a;x.drawImage(f[i],(W-q)/2+(Math.random()-.5)*s,(H-q)/2+(Math.random()-.5)*s+(q>H?(q-H)*.14:0),q,q)};
   draw();
 }
 // afterwards it never starts by itself again, only with this button
-function againUI(){$('bAgain').hidden=!(S.ev&&S.ev.x)}
+function againUI(){$('bAgain').hidden=!(S.ev&&S.ev.seen)}
 $('bAgain').addEventListener('click',()=>evRun(false));
 if(PREVIEW){window.__ev=evRun;$('bEv')?.addEventListener('click',evRun)}
 function giveUp(){if(pz&&state==='play'&&!failed&&(errs||hints)&&S.done[pz.i]===undefined){failed=true;result(false)}}
@@ -6829,7 +6836,7 @@ window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?
 }
 </script>
 <script>
-(()=>{const VER="23.12.2026";
+(()=>{const VER="23.12.2026-2";
 document.getElementById("ver").textContent=VER;const b=document.getElementById("bUpd");
 if(!("serviceWorker" in navigator))return;
 const had=!!navigator.serviceWorker.controller;let done=false;
